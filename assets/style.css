@@ -575,3 +575,33 @@ input { font: inherit; }
 .rank-empty {
   padding: 14px 6px; font-size: 12.5px; color: var(--faint); text-align: center;
 }
+
+/* ---------------- 顶部工具入口 ---------------- */
+.tool-bar { margin: 14px 0 0; }
+.tool-bar-inner {
+  display: flex; gap: 10px; align-items: center;
+  overflow-x: auto; padding: 2px 20px 6px;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+.tool-bar-inner::-webkit-scrollbar { display: none; }
+.tool-chip {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 15px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line);
+  box-shadow: var(--shadow); color: var(--text);
+  font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  transition: transform .15s, border-color .15s, box-shadow .15s;
+}
+.tool-chip:hover { transform: translateY(-2px); border-color: var(--line-2); box-shadow: var(--shadow-lg); }
+.tool-ico {
+  width: 26px; height: 26px; flex: 0 0 auto;
+  display: grid; place-items: center; border-radius: 9px;
+  background: var(--grad-soft); font-size: 15px; line-height: 1;
+}
+.tool-desc { font-size: 12px; font-weight: 500; color: var(--faint); }
+
+@media (max-width: 560px) {
+  .tool-bar { margin-top: 10px; }
+  .tool-chip { padding: 8px 12px; font-size: 12.5px; border-radius: 12px; }
+  .tool-ico { font-size: 15px; }
+}
