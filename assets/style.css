@@ -649,3 +649,7 @@ h1, h2, h3,
   letter-spacing: -.015em;
   font-feature-settings: "palt" 1;
 }
+
+/* ---- 详情页简介里的插图 ---- */
+.desc-figure{margin:16px 0}
+.desc-figure img{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--line);background:var(--panel-2)}
