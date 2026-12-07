@@ -75,6 +75,15 @@
       if (currentTab === 'all') return true;
       var tags = (card.getAttribute('data-tags') || '').split(/\s+/);
       if (currentTab === 'new') return card.getAttribute('data-new') === '1';
+      if (currentTab === 'android') {
+        var dtags = card.getAttribute('data-tags') || '';
+        if (dtags.indexOf('安卓') >= 0) return true;
+        var nm = card.getAttribute('data-name') || '';
+        var cut = nm.length, ia = nm.indexOf(']'), ic = nm.indexOf('】');
+        if (ia >= 0) cut = Math.min(cut, ia);
+        if (ic >= 0) cut = Math.min(cut, ic);
+        return nm.slice(0, cut).indexOf('安卓') >= 0;
+      }
       return tags.indexOf(currentTab) >= 0;
     };
     var matchKeyword = function (card) {
@@ -120,6 +129,22 @@
       });
     });
 
+    /* 支持 #android / #all：从导航或外链跳进来时自动选中对应标签 */
+    function activateByHash() {
+      var h = (location.hash || '').replace('#', '');
+      if (!h) return;
+      var key = (h === 'android' || h === 'all') ? h : '';
+      if (!key) return;
+      tabs.forEach(function (x) { x.classList.remove('is-active'); });
+      var target = document.querySelector('.tab[data-tab="' + key + '"]');
+      if (target) { target.classList.add('is-active'); currentTab = key; }
+      else { currentTab = key; }
+      apply(true);
+    }
+    activateByHash();
+    window.addEventListener('hashchange', function () {
+      if (location.hash === '#android' || location.hash === '#all') activateByHash();
+    });
     var input = document.getElementById('searchInput');
     if (input) {
       var t0 = null;
