@@ -3,6 +3,45 @@
    ========================================================== */
 (function () {
   'use strict';
+  /* ---------------- 封面兜底：CDN 卡住就换本地 ----------------
+     jsDelivr 对新图首次回源可能几十秒不返回，图片既不 load 也不 error，
+     结果就是一直空白。这里进视口后 2.5 秒还没出图，就切到本地地址。 */
+  (function coverWatchdog() {
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('img[data-local]'));
+    if (!imgs.length) return;
+
+    function arm(img) {
+      if (img.__cw) return;
+      img.__cw = true;
+      var done = false;
+      var swap = function () {
+        if (done) return;
+        done = true;
+        var local = img.getAttribute('data-local');
+        if (local) {
+          img.removeAttribute('data-local');
+          img.src = local;
+        }
+      };
+      img.addEventListener('load', function () { if (img.naturalWidth > 0) done = true; });
+      img.addEventListener('error', swap);
+      setTimeout(function () { if (!done && img.naturalWidth === 0) swap(); }, 2500);
+    }
+
+    window.__coverWatch = arm;   /* 方便调试/测试 */
+
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { arm(en.target); io.unobserve(en.target); }
+        });
+      }, { rootMargin: '200px' });
+      imgs.forEach(function (img) { io.observe(img); });
+    } else {
+      imgs.forEach(arm);
+    }
+  })();
+
 
   /* ---------------- 主题 ---------------- */
   var root = document.documentElement;
