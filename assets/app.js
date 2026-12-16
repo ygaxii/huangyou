@@ -301,4 +301,62 @@
       close.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
     }
   }
-})();
+
+  /* ---------------- 详情页顶部图片轮播：左右箭头 + 圆点 + 自动切换 + 手指滑动 ---------------- */
+  function initDetailSlider() {
+    var sliders = document.querySelectorAll('[data-slider]');
+    if (!sliders.length) return;
+    sliders.forEach(function (root) {
+      var track = root.querySelector('.slider-track');
+      var slides = root.querySelectorAll('.slider-slide');
+      var dots = root.querySelectorAll('.slider-dot');
+      var btnPrev = root.querySelector('.slider-btn.prev');
+      var btnNext = root.querySelector('.slider-btn.next');
+      var total = slides.length;
+      if (!track || total < 2) return;
+      var cur = 0;
+      var timer = null;
+      var paused = false;
+
+      function go(i) {
+        cur = (i + total) % total;
+        track.style.transform = 'translateX(' + (-cur * 100) + '%)';
+        dots.forEach(function (d, k) { d.classList.toggle('is-active', k === cur); });
+      }
+      function next() { go(cur + 1); }
+      function prev() { go(cur - 1); }
+      function start() {
+        stop();
+        timer = setInterval(function () { if (!paused && !document.hidden) next(); }, 4000);
+      }
+      function stop() { if (timer) { clearInterval(timer); timer = null; } }
+
+      if (btnNext) btnNext.addEventListener('click', function () { next(); start(); });
+      if (btnPrev) btnPrev.addEventListener('click', function () { prev(); start(); });
+      dots.forEach(function (d) {
+        d.addEventListener('click', function () { go(parseInt(d.getAttribute('data-i'), 10) || 0); start(); });
+      });
+      root.addEventListener('mouseenter', function () { paused = true; });
+      root.addEventListener('mouseleave', function () { paused = false; });
+
+      /* 手指左右滑动 */
+      var sx = null;
+      root.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; paused = true; }, { passive: true });
+      root.addEventListener('touchend', function (e) {
+        if (sx !== null) {
+          var dx = e.changedTouches[0].clientX - sx;
+          if (Math.abs(dx) > 40) (dx < 0 ? next : prev)();
+        }
+        sx = null; paused = false; start();
+      }, { passive: true });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stop(); else start();
+      });
+
+      go(0);
+      start();
+    });
+  }
+  initDetailSlider();
+  })();
