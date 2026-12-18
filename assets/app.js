@@ -125,25 +125,117 @@
       }
       return tags.indexOf(currentTab) >= 0;
     };
+    /* ---------- 搜索增强：多关键词 + 全半角/标点归一 + 相关度排序 + 高亮 ---------- */
+    var normText = function (s) {
+      return String(s || '').toLowerCase()
+        // 全角字符转半角（ＡＢＣ１２３ → abc123）
+        .replace(/[\uFF01-\uFF5E]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+        .replace(/\u3000/g, ' ')
+        // 去掉标点/符号，让「多娜多娜v1.11」和「多娜多娜 v111」能互相搜到
+        .replace(/[\s.\-—–_·、,，。:：;；!！?？'"“”‘’()（）\[\]【】#\/#]+/g, '')
+        .replace(/&amp;/g, '&');
+    };
+    var terms = function () {
+      return String(keyword || '').toLowerCase().split(/\s+/).map(normText).filter(Boolean);
+    };
+    /* 分数：整串开头匹配 > 名字里包含 > 只在标签里出现 */
+    var scoreCard = function (card) {
+      var ts = terms();
+      if (!ts.length) return 1;
+      var name = normText(card.getAttribute('data-name') || '');
+      var tags = normText(card.getAttribute('data-tags') || '');
+      var joined = name + ' ' + tags;
+      var q = ts.join('');
+      if (name.indexOf(q) === 0 || joined.indexOf(q) === 0) return 1000;
+      if (name.indexOf(q) >= 0) return 900;
+      if (tags.indexOf(q) >= 0) return 500;
+      var score = 0;
+      for (var i = 0; i < ts.length; i++) {
+        var inName = name.indexOf(ts[i]);
+        var inTags = tags.indexOf(ts[i]);
+        if (inName < 0 && inTags < 0) {
+          /* 整段搜不到：拆成「中文块 / 英文数字块」逐个找，全部命中才算 */
+          var chunks = ts[i].match(/[a-z0-9]+|[^a-z0-9]+/g) || [ts[i]];
+          if (chunks.length > 1 && chunks.every(function (ch) {
+            return inName >= 0 || name.indexOf(ch) >= 0 || tags.indexOf(ch) >= 0 || joined.indexOf(ch) >= 0;
+          })) {
+            score += 20;
+            continue;
+          }
+          return 0;
+        }
+        score += inName >= 0 ? 60 : 10;
+      }
+      return score;
+    };
     var matchKeyword = function (card) {
       if (tagFilter) {                       // 侧栏标签云：按标签精确匹配，和标签上的数字对得上
         var tags = (card.getAttribute('data-tags') || '').split(/\s+/);
         return tags.indexOf(tagFilter) >= 0;
       }
-      if (!keyword) return true;             // 搜索框：按名字模糊匹配
-      var hay = (card.getAttribute('data-name') || '') + ' ' + (card.getAttribute('data-tags') || '');
-      return hay.toLowerCase().indexOf(keyword) >= 0;
+      if (!keyword) return true;
+      return scoreCard(card) > 0;
+    };
+
+    var escapeHtml = function (s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    };
+    /* 把命中的关键词包上 <mark>（按原文不区分大小写匹配，安全转义后再拼） */
+    var highlightCard = function (card) {
+      var el = card.querySelector('.post-title');
+      if (!el) return;
+      var plain = el.getAttribute('data-plain');
+      if (plain === null) { plain = el.textContent; el.setAttribute('data-plain', plain); }
+      var ts = String(keyword || '').toLowerCase()
+        .replace(/[\uFF01-\uFF5E]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+        .replace(/\u3000/g, ' ')
+        .split(/[\s.\-—–_·、,，。:：;；!！?？'"“”‘’()（）\[\]【】#\/#]+/)
+        .filter(Boolean);
+      if (!ts.length) { el.innerHTML = escapeHtml(plain); return; }
+      var low = plain.toLowerCase();
+      var marks = new Array(plain.length);
+      for (var z = 0; z < plain.length; z++) marks[z] = false;
+      ts.forEach(function (term) {
+        var i = low.indexOf(term);
+        var guard = 0;
+        while (i >= 0 && guard++ < 30) {
+          for (var k = i; k < i + term.length; k++) marks[k] = true;
+          i = low.indexOf(term, i + term.length);
+        }
+      });
+      var html = '', open = false;
+      for (var i = 0; i < plain.length; i++) {
+        if (marks[i] && !open) { html += '<mark>'; open = true; }
+        if (!marks[i] && open) { html += '</mark>'; open = false; }
+        html += escapeHtml(plain[i]);
+      }
+      if (open) html += '</mark>';
+      el.innerHTML = html;
     };
 
     var moreWrap = document.querySelector('.load-more-wrap');
     var apply = function (reset) {
       if (reset) shown = 0;
       var visible = [];
-      cards.forEach(function (c) {
+      var scored = keyword ? [] : null;
+      cards.forEach(function (c, idx) {
         var ok = matchTab(c) && matchKeyword(c);
         c.__ok = ok;
         c.classList.add('hidden');
-        if (ok) visible.push(c);
+        if (ok) {
+          if (scored) scored.push({ c: c, s: scoreCard(c), i: idx });
+          else visible.push(c);
+        }
+      });
+      if (scored) {
+        scored.sort(function (a, b) { return (b.s - a.s) || (a.i - b.i); });   // 分数高的在前，同分保持原顺序
+        visible = scored.map(function (x) { return x.c; });
+      }
+      cards.forEach(function (c) {
+        if (keyword) highlightCard(c);
+        else { var el = c.querySelector('.post-title'); if (el && el.getAttribute('data-plain') !== null) el.innerHTML = escapeHtml(el.getAttribute('data-plain')); }
       });
       var limit = keyword ? visible.length : Math.min(visible.length, shown + PAGE);
       if (keyword) shown = visible.length;
@@ -151,7 +243,10 @@
       shown = limit;
       if (moreWrap) moreWrap.classList.toggle('hidden', !(limit < visible.length));
       var empty = document.getElementById('emptyState');
-      if (empty) empty.classList.toggle('hidden', visible.length > 0);
+      if (empty) {
+        empty.classList.toggle('hidden', visible.length > 0);
+        if (keyword) empty.textContent = '没找到「' + keyword + '」，试试少打几个字、换个关键词，或清空后按标签浏览。';
+      }
     };
 
     var moreBtn = document.querySelector('.load-more');
@@ -359,4 +454,38 @@
     });
   }
   initDetailSlider();
-  })();
+  
+/* ---------------- 顶部搜索框：非首页按回车跳首页搜索；首页读取 ?q= ---------------- */
+(function () {
+  var inputs = Array.prototype.slice.call(document.querySelectorAll('#searchInput'));
+  if (!inputs.length) return;
+  var onIndex = !!document.getElementById('postGrid');
+  var basePrefix = onIndex ? '' : (/(?:^|\/)(post|collection)\//.test(location.pathname) ? '../' : '');
+  if (!onIndex) {
+    inputs.forEach(function (inp) {
+      inp.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          var q = inp.value.trim();
+          location.href = basePrefix + 'index.html' + (q ? '?q=' + encodeURIComponent(q) : '');
+        }
+      });
+      /* 手机键盘可能不触发 Enter，输入后失焦也跳转 */
+      inp.addEventListener('blur', function () {
+        var q = inp.value.trim();
+        if (q) location.href = basePrefix + 'index.html?q=' + encodeURIComponent(q);
+      });
+    });
+    return;
+  }
+  var m = /[?&]q=([^&]*)/.exec(location.search);
+  if (m && inputs[0]) {
+    var q = '';
+    try { q = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { q = m[1]; }
+    if (q) {
+      inputs[0].value = q;
+      inputs[0].dispatchEvent(new Event('input'));
+    }
+  }
+})();
+})();
