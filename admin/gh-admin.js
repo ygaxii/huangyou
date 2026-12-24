@@ -561,3 +561,4 @@
 
   window.__ghAdmin = { get data() { return data; }, lastCommit: function () { return lastCommit; } };
 })();
+/* trigger build 2026-12-24 */
