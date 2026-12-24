@@ -1,0 +1,106 @@
+name: publish-site
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'data/**'
+      - 'config.json'
+      - 'src/**'
+      - 'build.js'
+      - 'public/**'
+      - 'admin-site/**'
+  workflow_dispatch:
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main (source)
+        uses: actions/checkout@v4
+
+      - name: Checkout existing gh-pages (cover images live there)
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: _old
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Merge existing thumbs
+        run: |
+          mkdir -p public/thumbs
+          cp -rn _old/thumbs/. public/thumbs/ 2>/dev/null || true
+          echo "thumbs: $(ls public/thumbs | wc -l)"
+
+      - name: Build site
+        run: node build.js
+
+      - name: Deploy to gh-pages (main site)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          user_name: github-actions
+          user_email: github-actions@users.noreply.github.com
+
+      - name: Move img-v1 tag & purge jsDelivr cache
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git fetch origin gh-pages --force
+          SHA=$(git rev-parse FETCH_HEAD)
+          echo "new gh-pages head: $SHA"
+          curl -s -o /dev/null -w "tag: %{http_code}\n" -X PATCH \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/git/refs/tags/img-v1" \
+            -d "{\"sha\":\"$SHA\",\"force\":true}"
+          curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@gh-pages/*" > /dev/null || true
+          curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@img-v1/*" > /dev/null || true
+
+      - name: Prepare mirror copy (no thumbs)
+        run: |
+          rm -rf dist-mirror
+          mkdir dist-mirror
+          cp -r dist/. dist-mirror/
+          rm -rf dist-mirror/thumbs
+
+      - name: Deploy mirror huangyou2
+        if: ${{ secrets.PAT != '' }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.PAT }}
+          external_repository: ygaxii/huangyou2
+          publish_dir: ./dist-mirror
+          publish_branch: gh-pages
+          user_name: github-actions
+          user_email: github-actions@users.noreply.github.com
+
+      - name: Deploy mirror huangyou3
+        if: ${{ secrets.PAT != '' }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.PAT }}
+          external_repository: ygaxii/huangyou3
+          publish_dir: ./dist-mirror
+          publish_branch: gh-pages
+          user_name: github-actions
+          user_email: github-actions@users.noreply.github.com
+
+      - name: Sync nav page count
+        if: ${{ secrets.PAT != '' }}
+        env:
+          PAT: ${{ secrets.PAT }}
+        run: node sync-nav-cloud.js

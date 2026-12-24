@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="robots" content="noindex" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>资源后台</title>
+<style>
+:root{
+  --bg:#f6f5f9;--panel:#fff;--line:rgba(22,20,38,.09);--text:#1b1926;--dim:#6b6880;--faint:#9b98ad;
+  --purple:#7c3aed;--radius:12px;--shadow:0 1px 2px rgba(20,18,40,.05),0 6px 20px rgba(20,18,40,.06);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:26px 20px 70px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--dim);font-size:13px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
+input[type=text],input[type=password],input[type=date],textarea,select{
+  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:inherit;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(124,58,237,.12)}
+textarea{min-height:150px;resize:vertical;font-family:inherit}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>*{flex:1;min-width:170px}
+.hint{font-size:12px;color:var(--faint);margin-top:5px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;border:0;background:var(--purple);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--text);border:1px solid var(--line)}
+.btn.sm{padding:6px 12px;font-size:13px;font-weight:600}
+.preview img{width:120px;height:160px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#faf9ff}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--dim);cursor:pointer}
+.drop.over{border-color:var(--purple);background:#faf7ff}
+.log{background:#14121f;color:#d7d2ef;border-radius:10px;padding:12px;font:12px/1.6 ui-monospace,Consolas,monospace;max-height:300px;overflow:auto;white-space:pre-wrap}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#f2ecfe;color:var(--purple);margin-left:6px}
+.err{color:#c02a3e;font-size:13px;margin-top:8px;display:none}
+.ok{color:#0a7d52;font-size:13px;margin-top:8px;display:none}
+.hidden{display:none}
+.linkrow{display:flex;gap:8px;margin-top:8px}
+.linkrow select{flex:0 0 110px}
+.linkrow input{flex:1}
+.queue{margin-top:6px}
+.qitem{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:8px;background:#fff}
+.qitem img{width:54px;height:72px;object-fit:cover;border-radius:8px;background:#f4f2fb}
+.qmain{flex:1;min-width:0}
+.qtitle{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qmeta{font-size:12px;color:var(--faint);margin-top:3px}
+
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px;margin-top:12px}
+.acard{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;cursor:pointer;
+  transition:transform .15s,box-shadow .15s,border-color .15s;position:relative}
+.acard:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--purple)}
+.acard img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#f4f2fb}
+.acard .t{font-size:12px;line-height:1.4;padding:6px 7px;height:44px;overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.acard .d{position:absolute;top:6px;left:6px;font-size:10px;padding:1px 6px;border-radius:99px;
+  background:rgba(0,0,0,.55);color:#fff}
+.acard .e{position:absolute;inset:auto 0 0 0;background:linear-gradient(to top,rgba(124,58,237,.92),transparent);
+  color:#fff;font-size:12px;text-align:center;padding:14px 0 6px;opacity:0;transition:opacity .15s}
+.acard:hover .e{opacity:1}
+
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:12px}
+.ctile{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;cursor:pointer;
+  transition:transform .15s,box-shadow .15s,border-color .15s;display:block}
+.ctile:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--purple)}
+.ctile img{width:44px;height:58px;object-fit:cover;border-radius:8px;background:#f4f2fb;flex:0 0 auto}
+.ctile .n{font-size:14px;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctile .m{font-size:12px;color:var(--faint);margin-top:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>资源后台 <span class="tag" id="stat">读取中…</span></h1>
+  <div class="sub">站内后台：保存会直接提交到仓库，GitHub Actions 自动构建（约 1~2 分钟上线）。</div>
+
+  <div class="card" id="loginCard">
+    <label>GitHub Token（只保存在本浏览器，不会上传到网站）</label>
+    <input type="password" id="pw" placeholder="github_pat_..." />
+    <div style="margin-top:14px"><button class="btn" id="loginBtn">进入后台</button></div>
+    <div class="err" id="loginErr"></div>
+  </div>
+
+  <div class="card hidden" id="editCard">
+    <!-- 第一级：合集列表 -->
+    <div id="collView">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <b>先选合集</b>
+        <span class="hint" style="margin:0">点合集进去看里面的资源，再点资源修改</span>
+      </div>
+      <div class="cgrid" id="collGrid"></div>
+      <div style="text-align:center;margin-top:14px">
+        <button class="btn ghost" id="toggleColls" type="button">展开全部合集</button>
+      </div>
+    </div>
+
+    <!-- 第二级：某个合集里的资源 -->
+    <div id="itemsView" class="hidden">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <button class="btn ghost sm" id="backToColls" type="button">← 返回合集</button>
+        <b id="curCollTitle"></b>
+        <span class="tag" id="curCollCount"></span>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input type="text" id="searchQ" placeholder="在本合集里搜关键词（留空=全部）" style="flex:1" />
+        <button class="btn ghost sm" id="searchBtn" type="button">搜索</button>
+      </div>
+      <div class="hint" id="listInfo" style="margin-top:6px"></div>
+      <div class="agrid" id="agrid"></div>
+      <div style="text-align:center;margin-top:14px">
+        <button class="btn ghost" id="moreBtn" type="button">加载更多</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="formCard">
+    <div id="editBar" class="hidden" style="padding:10px 12px;border-radius:10px;background:#fff7e6;border:1px solid #f3d9a4;margin-bottom:6px">
+      <div><b>正在修改：</b><span id="editName"></span></div>
+      <div class="hint" id="editWhere" style="margin-top:4px"></div>
+      <button class="btn ghost sm" id="cancelEdit" type="button" style="margin-top:8px">取消修改</button>
+    </div>
+    <label>资源标题</label>
+    <input type="text" id="name" placeholder="例：[PC/3D/SLG] 游戏名 v1.0 官方中文版" />
+    <div class="hint"><code>[]</code> 里的标签会被站点识别成彩色标签；不需要手动加日期。</div>
+
+    <label style="display:flex;align-items:center;gap:8px;margin-top:16px;cursor:pointer">
+      <input type="checkbox" id="autoDate" style="width:auto;margin:0" />
+      <span>自动给标题加日期后缀（默认关，标题里自己写了【】就用不到）</span>
+    </label>
+
+    <div class="row hidden" id="dateRow" style="margin-top:10px">
+      <div>
+        <label style="margin-top:0">日期</label>
+        <input type="date" id="date" />
+      </div>
+      <div>
+        <label style="margin-top:0">后缀类型</label>
+        <select id="dateType">
+          <option value="更新">更新</option>
+          <option value="发售">发售</option>
+        </select>
+      </div>
+      <div style="align-self:flex-end">
+        <div class="hint" id="datePreview" style="margin:0 0 6px"></div>
+      </div>
+    </div>
+    <div class="hint">默认只放进「总合集 qzt」。想同时进别的合集，在下面下拉里选一下就会加进去（不用再点按钮）。</div>
+
+    <label>额外加入的合集（可选）</label>
+    <div style="display:flex;gap:8px">
+      <select id="extraSel" style="flex:1"><option value="">不额外加入</option></select>
+      <button class="btn ghost sm" id="extraAdd" type="button">＋ 加入</button>
+      <button class="btn ghost sm" id="newCollBtn" type="button">新建合集</button>
+    </div>
+    <div id="extraChips" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
+
+    <div id="newCollPanel" class="hidden" style="margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#faf9ff">
+      <div class="row">
+        <div><label style="margin-top:0">合集日期</label><input type="date" id="newCollDate" /></div>
+        <div><label style="margin-top:0">合集名称（可留空）</label><input type="text" id="newCollTitle" placeholder="留空自动：12月7号分享" /></div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn" id="newCollCreate" type="button">创建并加入</button>
+        <button class="btn ghost" id="newCollCancel" type="button">取消</button>
+      </div>
+      <div class="hint" id="newCollMsg"></div>
+    </div>
+
+    <label>简介 / 更新日志</label>
+    <textarea id="desc" placeholder="直接粘贴介绍；需要放图就点下面的「插入图片」"></textarea>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn ghost sm" id="insImg" type="button">🖼 插入图片</button>
+      <span class="hint" id="insHint" style="margin:0;align-self:center">图片会插到光标处，保存后详情页里就是一张大图</span>
+    </div>
+    <input type="file" id="descFile" accept="image/*" class="hidden" multiple />
+
+    <label>下载链接</label>
+    <div id="links">
+      <div class="linkrow"><select><option>百度</option><option>夸克</option><option>其他</option></select><input type="text" placeholder="https://pan.baidu.com/s/..." /><button class="btn ghost sm link-del" type="button" title="删除这条链接">✕</button></div>
+    </div>
+    <div style="margin-top:8px"><button class="btn ghost sm" id="addLink" type="button">+ 再加一条链接</button></div>
+
+    <label>封面图</label>
+    <div class="drop" id="drop">点这里选封面图，或把图片拖进来（自动压到 1000px / 约 200KB）</div>
+    <input type="file" id="file" accept="image/*" class="hidden" />
+    <div class="preview hidden" id="preview"><img id="previewImg" alt="" /><div class="hint" id="previewMeta"></div></div>
+
+    <div class="err" id="formErr"></div>
+    <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn hidden" id="saveEdit">保存修改</button>
+      <button class="btn" id="addQueue">＋ 添加到待发布列表</button>
+      <button class="btn ghost" id="clearForm">清空表单</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="queueCard">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <b>待发布 <span class="tag" id="qCount">0</span></b>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="publishAll">全部发布</button>
+        <button class="btn ghost" id="saveAll">只保存（不发布）</button>
+      </div>
+    </div>
+    <div class="queue" id="queue"></div>
+    <div class="ok" id="okMsg"></div>
+    <div class="err" id="qErr"></div>
+  </div>
+
+  <div class="card hidden" id="logCard">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <b id="logTitle">发布中…</b>
+      <div style="display:flex;gap:8px">
+        <button class="btn sm" id="pubNow" type="button">立即发布上线</button>
+        <button class="btn ghost sm" id="closeLog" type="button">收起</button>
+      </div>
+    </div>
+    <div class="log" id="log" style="margin-top:10px">启动中…</div>
+  </div>
+</div>
+
+<script src="gh-admin.js"></script>
+<script>
+(function () {
+  var token = sessionStorage.getItem('admin-token') || '';
+  var $ = function (s) { return document.querySelector(s); };
+  var queue = [];
+  var coverBase64 = '';
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ 'Content-Type': 'application/json', 'X-Token': token }, opts.headers || {});
+    return fetch(path, opts).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
+  }
+
+  /* ---------- 登录 ---------- */
+  function loadState() {
+    fetch('/api/state').then(function (r) { return r.json(); }).then(function (s) {
+      $('#stat').textContent = s.total + ' 款 · 最近 ' + (s.latest || '-');
+      todayStr = s.today || todayStr;
+      var es = $('#extraSel');
+      if (es && s.collections) {
+        var keep = es.value;
+        es.innerHTML = '<option value="">不额外加入</option>';
+        s.collections.slice().sort(function (a, b) {
+          var rank = function (x) { return x.slug === 'qiuyou' ? 0 : (x.slug === 'qzt' ? 1 : 2); };
+          var ra = rank(a), rb = rank(b);
+          if (ra !== rb) return ra - rb;
+          return String(b.date).localeCompare(String(a.date));
+        }).forEach(function (c) {
+          if (c.slug === 'qzt') return;
+          var o = document.createElement('option');
+          o.value = c.slug;
+          o.textContent = c.title + '（' + c.date + '）· ' + c.count;
+          es.appendChild(o);
+        });
+        if (keep) es.value = keep;
+      }
+      if (s.today && !$('#newCollDate').value) $('#newCollDate').value = s.today;
+    });
+  }
+  function showForm() {
+    $('#loginCard').classList.add('hidden');
+    $('#editCard').classList.remove('hidden');
+    $('#formCard').classList.remove('hidden');
+    $('#queueCard').classList.remove('hidden');
+    loadState();
+    loadCollections();
+  }
+  $('#loginBtn').onclick = function () {
+    token = $('#pw').value.trim();
+    api('/api/ping', { method: 'POST', body: '{}' }).then(function (r) {
+      if (r.ok && r.j.ok) { sessionStorage.setItem('admin-token', token); showForm(); }
+      else { $('#loginErr').style.display = 'block'; $('#loginErr').textContent = 'Token 不对或没有 huangyou 仓库写权限'; }
+    }).catch(function () { $('#loginErr').style.display = 'block'; $('#loginErr').textContent = '连不上 GitHub，检查网络后重试'; });
+  };
+  if (token) { showForm(); }
+
+  /* ---------- 图片压缩 ---------- */
+  function compress(file, maxW) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function () {
+        var scale = Math.min(1, maxW / img.width);
+        var w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+        var c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        var q = 0.82, data = c.toDataURL('image/jpeg', q);
+        while (data.length > 420 * 1024 && q > 0.5) { q -= 0.08; data = c.toDataURL('image/jpeg', q); }
+        URL.revokeObjectURL(url);
+        resolve({ data: data, w: w, h: h, kb: Math.round(data.length * 0.75 / 1024) });
+      };
+      img.src = url;
+    });
+  }
+
+  /* ---------- 封面 ---------- */
+  function pickCover(f) {
+    if (!f) return;
+    compress(f, 1000).then(function (r) {
+      coverBase64 = r.data;
+      $('#previewImg').src = r.data;
+      $('#preview').classList.remove('hidden');
+      $('#previewMeta').textContent = r.w + '×' + r.h + ' · ' + r.kb + ' KB';
+    });
+  }
+  $('#drop').onclick = function () { $('#file').click(); };
+  $('#file').onchange = function (e) { pickCover(e.target.files[0]); };
+  ['dragenter', 'dragover'].forEach(function (ev) { $('#drop').addEventListener(ev, function (e) { e.preventDefault(); $('#drop').classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { $('#drop').addEventListener(ev, function (e) { e.preventDefault(); $('#drop').classList.remove('over'); }); });
+  $('#drop').addEventListener('drop', function (e) { pickCover(e.dataTransfer.files && e.dataTransfer.files[0]); });
+
+  /* ---------- 简介插图（支持一次选多张） ---------- */
+  $('#insImg').onclick = function () { $('#descFile').click(); };
+  $('#descFile').onchange = function (e) {
+    var files = Array.prototype.slice.call(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    var ta = $('#desc');
+    var pos = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+    var added = [];
+    var failed = [];
+    var idx = 0;
+
+    function step() {
+      if (idx >= files.length) {
+        if (added.length) {
+          var block = added.map(function (p) { return '[[img:' + p + ']]'; }).join('\n');
+          var needNl = (pos > 0 && ta.value[pos - 1] !== '\n') ? '\n' : '';
+          ta.value = ta.value.slice(0, pos) + needNl + block + '\n' + ta.value.slice(pos);
+          ta.focus();
+          ta.selectionStart = ta.selectionEnd = pos + needNl.length + block.length + 1;
+        }
+        $('#insHint').textContent = added.length
+          ? ('已插入 ' + added.length + ' 张' + (failed.length ? '，失败 ' + failed.length + ' 张' : ''))
+          : ('上传失败：' + (failed.join('、') || '未知错误'));
+        return;
+      }
+      var f = files[idx++];
+      $('#insHint').textContent = '上传中… ' + idx + '/' + files.length;
+      compress(f, 900).then(function (r) {
+        return api('/api/upload', { method: 'POST', body: JSON.stringify({ kind: 'desc', base64: r.data }) })
+          .then(function (res) {
+            if (res.ok && res.j && res.j.ok) added.push(res.j.path);
+            else failed.push(f.name + '（' + ((res.j && res.j.error) || '') + '）');
+          })
+          .catch(function (err) { failed.push(f.name + '（' + (err && err.message || '网络错误') + '）'); });
+      }).catch(function () { failed.push(f.name + '（压缩失败）'); }).then(step);
+    }
+    step();
+  };
+
+  /* ---------- # 自动变 /：录入资源时把 # 统一成 /（光标位置保持不动） ---------- */
+  function hashToSlash(el) {
+    if (!el) return;
+    el.addEventListener('input', function () {
+      var v = el.value;
+      if (v.indexOf('#') < 0) return;
+      var pos = el.selectionStart;
+      var before = pos != null ? v.slice(0, pos) : v;
+      var shift = before.split('#').length - 1;   // 光标前面有几个 # 就往后挪几位
+      el.value = v.replace(/#/g, '/');
+      if (pos != null) {
+        try { el.setSelectionRange(pos + shift, pos + shift); } catch (e) {}
+      }
+    });
+  }
+  hashToSlash($('#name'));
+  hashToSlash($('#desc'));
+  /* 下载链接的输入框是动态加的，用事件委托 */
+  $('#links').addEventListener('input', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') {
+      var el = e.target, v = el.value;
+      if (v.indexOf('#') < 0) return;
+      var pos = el.selectionStart;
+      var shift = pos != null ? (v.slice(0, pos).split('#').length - 1) : 0;
+      el.value = v.replace(/#/g, '/');
+      if (pos != null) { try { el.setSelectionRange(pos + shift, pos + shift); } catch (err) {} }
+    }
+  });
+
+  /* 链接行删除：点 ✕ 删掉这一行；只剩一行时清空内容 */
+  $('#links').addEventListener('click', function (e) {
+    var btn = e.target.closest('.link-del');
+    if (!btn) return;
+    var row = btn.closest('.linkrow');
+    var rows = document.querySelectorAll('#links .linkrow');
+    if (rows.length <= 1) { row.querySelector('input').value = ''; return; }
+    row.remove();
+  });
+
+  /* ---------- 额外合集 ---------- */
+  var extras = [];
+  function renderExtras() {
+    var box = $('#extraChips');
+    box.innerHTML = '';
+    extras.forEach(function (slug, i) {
+      var chip = document.createElement('span');
+      chip.className = 'tag';
+      chip.style.cursor = 'pointer';
+      chip.textContent = slug + ' ✕';
+      chip.title = '点一下移除';
+      chip.onclick = function () { extras.splice(i, 1); renderExtras(); };
+      box.appendChild(chip);
+    });
+  }
+  function addExtra(slug) {
+    if (!slug || extras.indexOf(slug) >= 0) return false;
+    extras.push(slug); renderExtras();
+    return true;
+  }
+  $('#extraAdd').onclick = function () { addExtra($('#extraSel').value); $('#extraSel').value = ''; };
+  /* 下拉一选就加入，不用再点按钮（之前只选不点，等于没加） */
+  $('#extraSel').onchange = function () {
+    if (addExtra(this.value)) this.value = '';
+  };
+
+  /* ---------- 修改已有资源（合集 -> 资源） ---------- */
+  var editing = null;
+  var curSlug = '', listOffset = 0, listTotal = 0;
+
+  function coverUrl(c) {
+    return c ? 'https://cdn.jsdelivr.net/gh/ygaxii/huangyou@gh-pages/' + String(c).split('/').map(encodeURIComponent).join('/') : '';
+  }
+
+  /* 第一级：合集磁贴（默认只显示 12 个） */
+  var collData = [], collExpanded = false, COLL_PREVIEW = 12;
+
+  function renderCollections() {
+    var box = $('#collGrid');
+    box.innerHTML = '';
+    var list = collExpanded ? collData : collData.slice(0, COLL_PREVIEW);
+    list.forEach(function (c) {
+      var t = document.createElement('div');
+      t.className = 'ctile';
+      t.innerHTML = '<div class="n">' + (c.slug === 'qzt' ? '总合集 qzt' : c.title) + '</div>' +
+        '<div class="m">' + (c.slug === 'qzt' ? '全部资源' : c.date) + ' · ' + c.count + ' 款</div>';
+      t.onclick = function () { openCollection(c.slug, c.slug === 'qzt' ? '总合集 qzt' : c.title, c.count); };
+      box.appendChild(t);
+    });
+    var rest = collData.length - list.length;
+    var btn = $('#toggleColls');
+    if (!btn) return;
+    if (collData.length <= COLL_PREVIEW) {
+      btn.style.display = 'none';
+    } else {
+      btn.style.display = '';
+      btn.textContent = collExpanded
+        ? '收起（只看前 ' + COLL_PREVIEW + ' 个）'
+        : '展开其余 ' + rest + ' 个合集（共 ' + collData.length + ' 个）';
+    }
+  }
+
+  function loadCollections() {
+    api('/api/state').then(function (r) {
+      if (!r.ok) return;
+      collData = (r.j.collections || []).slice().sort(function (a, b) {
+        var rank = function (s) { return s === 'qiuyou' ? 0 : (s === 'qzt' ? 1 : 2); };
+        var ra = rank(a.slug), rb = rank(b.slug);
+        if (ra !== rb) return ra - rb;
+        return String(b.date).localeCompare(String(a.date));
+      });
+      renderCollections();
+    });
+  }
+
+  function openCollection(slug, title, count) {
+    curSlug = slug;
+    $('#collView').classList.add('hidden');
+    $('#itemsView').classList.remove('hidden');
+    $('#curCollTitle').textContent = title;
+    $('#curCollCount').textContent = count != null ? count + ' 款' : '';
+    $('#searchQ').value = '';
+    loadList(true);
+  }
+
+  $('#toggleColls').onclick = function () { collExpanded = !collExpanded; renderCollections(); };
+
+  $('#backToColls').onclick = function () {
+    curSlug = '';
+    $('#itemsView').classList.add('hidden');
+    $('#collView').classList.remove('hidden');
+    loadCollections();
+  };
+
+  function cardHtml(it) {
+    var m = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(it.name);
+    var badge = m ? (m[2] + '月' + m[3] + '日') : '';
+    return '<div class="acard" data-slug="' + it.slug + '" data-index="' + it.index + '">' +
+      '<img loading="lazy" src="' + coverUrl(it.cover) + '" alt="" />' +
+      (badge ? '<div class="d">' + badge + '</div>' : '') +
+      '<div class="t">' + it.name.replace(/[<>&]/g, '') + '</div>' +
+      '<div class="e">点我编辑</div></div>';
+  }
+
+  function loadList(reset) {
+    if (!curSlug) return;
+    if (reset) { listOffset = 0; $('#agrid').innerHTML = ''; }
+    $('#listInfo').textContent = '加载中…';
+    var q = $('#searchQ').value.trim();
+    api('/api/collection?slug=' + encodeURIComponent(curSlug) + '&offset=' + listOffset + '&limit=60&q=' + encodeURIComponent(q))
+      .then(function (r) {
+        if (!r.ok) { $('#listInfo').textContent = '加载失败：' + (r.j.error || ''); return; }
+        listTotal = r.j.total;
+        r.j.items.forEach(function (it) { $('#agrid').insertAdjacentHTML('beforeend', cardHtml(it)); });
+        listOffset += r.j.items.length;
+        $('#listInfo').textContent = '共 ' + listTotal + ' 条，已显示 ' + listOffset + ' 条' + (q ? '（关键词：' + q + '）' : '');
+        $('#moreBtn').style.display = listOffset < listTotal ? '' : 'none';
+      });
+  }
+
+  $('#searchBtn').onclick = function () { loadList(true); };
+  $('#searchQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') loadList(true); });
+  $('#moreBtn').onclick = function () { loadList(false); };
+
+  $('#agrid').addEventListener('click', function (e) {
+    var card = e.target.closest('.acard');
+    if (!card) return;
+    startEdit(card.dataset.slug, Number(card.dataset.index));
+  });
+
+  function startEdit(slug, index) {
+    api('/api/item?slug=' + encodeURIComponent(slug) + '&index=' + index).then(function (r) {
+      if (!r.ok) { alert(r.j.error || '读取失败'); return; }
+      var g = r.j.item;
+      editing = { slug: slug, index: index, oldName: g.name };
+      $('#name').value = g.name;
+      $('#desc').value = g.desc || '';
+      $('#links').innerHTML = '';
+      (g.links || [{ label: '百度', url: '' }]).forEach(function (l) {
+        var row = document.createElement('div');
+        row.className = 'linkrow';
+        row.innerHTML = linkRowHtml(l.label, l.url);
+        $('#links').appendChild(row);
+      });
+      coverBase64 = '';
+      if (g.cover) {
+        $('#previewImg').src = coverUrl(g.cover);
+        $('#preview').classList.remove('hidden');
+        $('#previewMeta').textContent = '当前封面（重新选图才会替换）';
+      } else { $('#preview').classList.add('hidden'); }
+      $('#autoDate').checked = false; $('#date').value = ''; syncDate();
+      $('#editBar').classList.remove('hidden');
+      var where = (r.j.inCollections || []).map(function (c) {
+        return (c.slug === 'qzt' ? '总合集 qzt' : c.title + '（' + c.date + '）');
+      });
+      $('#editName').textContent = g.name;
+      $('#editWhere').textContent = where.length
+        ? '同时存在于 ' + where.length + ' 个合集：' + where.join(' ｜ ') + '　—— 改这里，全部一起改'
+        : '';
+      $('#saveEdit').classList.remove('hidden');
+      $('#addQueue').classList.add('hidden');
+      $('#formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  function exitEdit() {
+    editing = null;
+    $('#editBar').classList.add('hidden');
+    $('#saveEdit').classList.add('hidden');
+    $('#addQueue').classList.remove('hidden');
+    resetForm();
+  }
+  $('#cancelEdit').onclick = exitEdit;
+
+  $('#saveEdit').onclick = function () {
+    if (!editing) return;
+    var it = readForm();
+    if (!it.name) { showErr('标题不能为空'); return; }
+    if (!it.links.length) { showErr('至少填一个下载链接'); return; }
+    $('#saveEdit').disabled = true;
+    api('/api/item-update', { method: 'POST', body: JSON.stringify({
+      slug: editing.slug, index: editing.index, oldName: editing.oldName,
+      name: it.name, desc: it.desc, links: it.links, coverBase64: coverBase64,
+      extras: extras
+    }) }).then(function (r) {
+      $('#saveEdit').disabled = false;
+      if (!r.ok) { showErr(r.j.error || '保存失败'); return; }
+      $('#okMsg').style.display = 'block';
+      var msg = '已更新「' + r.j.updated + '」，同步了 ' + r.j.collections + ' 个合集';
+      if (r.j.extras && r.j.extras.length) {
+        msg += '；另外加入 ' + r.j.extras.map(function (x) { return x.slug + '（' + x.count + ' 条）'; }).join('、');
+      } else if (extras.length) {
+        msg += '；额外合集里本来就有这条，未重复添加';
+      }
+      $('#okMsg').textContent = msg;
+      extras = []; renderExtras();
+      exitEdit();
+      $('#logCard').classList.remove('hidden');
+      $('#logTitle').textContent = '改动已保存到数据，需要发布才会上线';
+      $('#log').textContent = '点上面的「立即发布上线」按钮即可上线。';
+      if (curSlug) loadList(true);
+    });
+  };
+
+  /* ---------- 新建合集 ---------- */
+  $('#newCollBtn').onclick = function () {
+    $('#newCollPanel').classList.toggle('hidden');
+    $('#newCollMsg').textContent = '';
+  };
+  $('#newCollCancel').onclick = function () { $('#newCollPanel').classList.add('hidden'); };
+  $('#newCollCreate').onclick = function () {
+    var d = $('#newCollDate').value;
+    if (!d) { $('#newCollMsg').textContent = '先选日期'; return; }
+    $('#newCollMsg').textContent = '创建中…';
+    api('/api/collection-create', { method: 'POST', body: JSON.stringify({ date: d, title: $('#newCollTitle').value }) })
+      .then(function (r) {
+        if (!r.ok || !r.j.ok) { $('#newCollMsg').textContent = r.j.error || '创建失败'; return; }
+        $('#newCollMsg').textContent = '已创建：' + r.j.slug + '（' + r.j.title + '）';
+        if (extras.indexOf(r.j.slug) < 0) { extras.push(r.j.slug); renderExtras(); }
+        $('#newCollTitle').value = '';
+        return loadState();
+      });
+  };
+
+  /* 链接行：带删除按钮；只剩一行时删除=清空 */
+  function linkRowHtml(label, url) {
+    var sel = '<option>百度</option><option>夸克</option><option>其他</option>';
+    if (label && label !== '百度' && label !== '夸克') sel = '<option>百度</option><option>夸克</option><option selected>其他</option>';
+    else if (label === '夸克') sel = '<option>百度</option><option selected>夸克</option><option>其他</option>';
+    return '<select>' + sel + '</select>' +
+      '<input type="text" placeholder="https://pan.baidu.com/s/..." value="' + String(url || '').replace(/"/g, '&quot;') + '" />' +
+      '<button class="btn ghost sm link-del" type="button" title="删除这条链接">✕</button>';
+  }
+
+  /* ---------- 链接 ---------- */
+  $('#addLink').onclick = function () {
+    var row = document.createElement('div');
+    row.className = 'linkrow';
+    row.innerHTML = linkRowHtml('百度', '');
+    $('#links').appendChild(row);
+  };
+
+  /* ---------- 日期后缀开关（默认关） ---------- */
+  var todayStr = new Date().toISOString().slice(0, 10);
+
+  function syncDate() {
+    var on = $('#autoDate').checked;
+    $('#dateRow').classList.toggle('hidden', !on);
+    if (on && !$('#date').value) $('#date').value = todayStr;
+    var d = $('#date').value, t = $('#dateType').value;
+    if (on && d) {
+      var parts = d.split('-');
+      $('#datePreview').textContent = '会拼成：' + '【' + parts[0] + '年' + Number(parts[1]) + '月' + Number(parts[2]) + '日 ' + t + '】';
+    } else {
+      $('#datePreview').textContent = '';
+    }
+  }
+  $('#autoDate').onchange = syncDate;
+  $('#date').onchange = syncDate;
+  $('#dateType').onchange = syncDate;
+  syncDate();
+
+  /* ---------- 表单 -> 队列 ---------- */
+  function readForm() {
+    var name = $('#name').value.trim();
+    var d = $('#date').value, dt = $('#autoDate').checked ? $('#dateType').value : '';
+    if (d && dt && name.indexOf('【') < 0) {
+      var parts = d.split('-');
+      name += '【' + parts[0] + '年' + Number(parts[1]) + '月' + Number(parts[2]) + '日 ' + dt + '】';
+    }
+    var links = [];
+    document.querySelectorAll('#links .linkrow').forEach(function (row) {
+      var url = row.querySelector('input').value.trim();
+      if (url) links.push({ label: row.querySelector('select').value, url: url });
+    });
+    return { name: name, desc: $('#desc').value, links: links, coverBase64: coverBase64, date: d };
+  }
+
+  function resetForm() {
+    $('#name').value = ''; $('#desc').value = '';
+    $('#autoDate').checked = false; $('#date').value = ''; syncDate();
+    $('#links').innerHTML = '<div class="linkrow"><select><option>百度</option><option>夸克</option><option>其他</option></select><input type="text" placeholder="https://pan.baidu.com/s/..." /><button class="btn ghost sm link-del" type="button" title="删除这条链接">✕</button></div>';
+    coverBase64 = ''; $('#preview').classList.add('hidden'); $('#file').value = '';
+    $('#insHint').textContent = '图片会插到光标处，保存后详情页里就是一张大图';
+    loadState();
+  }
+  $('#clearForm').onclick = resetForm;
+
+  function renderQueue() {
+    $('#qCount').textContent = queue.length;
+    var box = $('#queue');
+    box.innerHTML = '';
+    queue.forEach(function (it, i) {
+      var d = document.createElement('div');
+      d.className = 'qitem';
+      d.innerHTML = '<img src="' + (it.coverBase64 || '') + '" alt="" />' +
+        '<div class="qmain"><div class="qtitle">' + it.name.replace(/[<>&]/g, '') + '</div>' +
+        '<div class="qmeta">' + it.links.map(function (l) { return l.label; }).join(' / ') +
+        (it.desc ? ' · 简介 ' + it.desc.length + ' 字' : '') + '</div></div>';
+      var del = document.createElement('button');
+      del.className = 'btn ghost sm';
+      del.textContent = '删除';
+      del.onclick = function () { queue.splice(i, 1); renderQueue(); };
+      d.appendChild(del);
+      box.appendChild(d);
+    });
+  }
+
+  $('#addQueue').onclick = function () {
+    $('#formErr').style.display = 'none';
+    var it = readForm();
+    if (!it.name) { showErr('标题不能为空'); return; }
+    if (!it.links.length) { showErr('至少填一个下载链接'); return; }
+    queue.push(it);
+    renderQueue();
+    resetForm();
+    $('#okMsg').style.display = 'block';
+    $('#okMsg').textContent = '已加入待发布（' + queue.length + ' 条），可以继续录下一条';
+  };
+  function showErr(m) { $('#formErr').style.display = 'block'; $('#formErr').textContent = m; }
+
+  /* ---------- 提交 ---------- */
+  var logTimer = null, jobId = null;
+  function submit(publish) {
+    $('#qErr').style.display = 'none';
+    $('#okMsg').style.display = 'none';
+    if (!queue.length) { $('#qErr').style.display = 'block'; $('#qErr').textContent = '待发布列表是空的'; return; }
+    $('#publishAll').disabled = true; $('#saveAll').disabled = true;
+    api('/api/add-batch', { method: 'POST', body: JSON.stringify({ items: queue, extras: extras }) })
+    .then(function (r) {
+      $('#publishAll').disabled = false; $('#saveAll').disabled = false;
+      if (!r.ok) { $('#qErr').style.display = 'block'; $('#qErr').textContent = r.j.error || '保存失败'; return; }
+      var msg = '已保存 ' + r.j.added.length + ' 条';
+      if (r.j.detail && r.j.detail.length) {
+        var by = {};
+        r.j.detail.forEach(function (d) { (d.to || []).forEach(function (s) { by[s] = (by[s] || 0) + 1; }); });
+        msg += '：' + Object.keys(by).map(function (s) {
+          return (s === 'qzt' ? '总合集 qzt' : s) + ' +' + by[s];
+        }).join('，');
+      }
+      msg += '（总合集现有 ' + r.j.qztCount + ' 款）';
+      if (r.j.skipped.length) msg += '；跳过 ' + r.j.skipped.length + ' 条（重复或无链接）：' + r.j.skipped.join('、');
+      $('#okMsg').style.display = 'block';
+      $('#okMsg').textContent = msg + (publish ? '，开始发布…' : '');
+      queue = []; renderQueue();
+      loadState();
+      if (publish) startPublish();
+    });
+  }
+  $('#publishAll').onclick = function () { submit(true); };
+  $('#saveAll').onclick = function () { submit(false); };
+
+  /* ---------- 发布日志 ---------- */
+  function startPublish() {
+    $('#logCard').classList.remove('hidden');
+    $('#logTitle').textContent = '发布中…';
+    $('#log').textContent = '启动中…';
+    api('/api/publish', { method: 'POST' }).then(function (r) {
+      if (!r.ok) { $('#log').textContent = '启动失败：' + (r.j.error || ''); return; }
+      jobId = r.j.job; poll();
+    });
+  }
+  function poll() {
+    if (!jobId) return;
+    api('/api/log?job=' + encodeURIComponent(jobId)).then(function (r) {
+      if (!r.ok) { $('#log').textContent = '任务丢了'; return; }
+      $('#log').textContent = r.j.lines.join('\n');
+      $('#log').scrollTop = $('#log').scrollHeight;
+      if (r.j.done) $('#logTitle').textContent = r.j.code === 0 ? '✅ 已发布上线' : '❌ 发布失败（看日志）';
+      else setTimeout(poll, 1500);
+    });
+  }
+  $('#closeLog').onclick = function () { $('#logCard').classList.add('hidden'); };
+  $('#pubNow').onclick = function () { $('#logTitle').textContent = '发布中…'; startPublish(); };
+})();
+</script>
+</body>
+</html>

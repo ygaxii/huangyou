@@ -1,0 +1,80 @@
+{
+  "siteName": "ygaxii 资源站",
+  "siteShort": "ygaxii",
+  "tagline": "每日更新 · 免费分享 · 无广告",
+  "siteUrl": "https://ygaxii.github.io/huangyou/",
+  "announcement": {
+    "badge": "信息",
+    "title": "欢迎来到 ygaxii 资源站",
+    "lines": [
+      "全部资源都在本页，点卡片进去有百度 / 夸克两个下载口。",
+      "找不到想要的，去「求游戏」留言，我会按留言补。",
+      "下载解压遇到问题，先看合集页里的「使用说明」。"
+    ]
+  },
+  "quickLinks": [
+    {
+      "label": "全部资源",
+      "desc": "{total} 款合集",
+      "icon": "📚",
+      "to": "index.html#all",
+      "tone": "purple"
+    },
+    {
+      "label": "工具下载",
+      "desc": "",
+      "icon": "🧰",
+      "to": "tools.html",
+      "tone": "pink"
+    },
+    {
+      "label": "求游戏",
+      "desc": "留言点单",
+      "icon": "💬",
+      "to": "request.html",
+      "tone": "blue"
+    },
+    {
+      "label": "使用说明",
+      "desc": "解压 / 安装",
+      "icon": "📦",
+      "to": "help.html",
+      "tone": "amber"
+    }
+  ],
+  "twikoo": {
+    "envId": "https://fastidious-bubblegum-241b3e.netlify.app/.netlify/functions/twikoo",
+    "path": "comments",
+    "url": "https://ygaxii.github.io/huangyou/qiuyou.html"
+  },
+  "qqGroup": {
+    "number": "1132281315",
+    "label": "Q群"
+  },
+  "imgCdn": "https://cdn.jsdelivr.net/gh/ygaxii/huangyou@img-v1",
+  "analytics": {
+    "goatcounter": "ygxii"
+  },
+  "tools": [
+    {
+      "label": "工具下载",
+      "url": "tools.html",
+      "icon": "🧰"
+    },
+    {
+      "label": "导航页",
+      "url": "https://ygaxii.github.io/nav/",
+      "icon": "🧭"
+    },
+    {
+      "label": "求游戏",
+      "url": "request.html",
+      "icon": "💬"
+    },
+    {
+      "label": "使用说明",
+      "url": "help.html",
+      "icon": "📖"
+    }
+  ]
+}
