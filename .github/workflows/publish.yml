@@ -1,4 +1,3 @@
-# mirror-verify 2026-12-24
 name: publish-site
 
 on:
@@ -40,36 +39,6 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Check PAT secret
-        id: pat
-        env:
-          PAT: ${{ secrets.PAT }}
-        run: |
-          T=$(printf '%s' "$PAT" | tr -d '\r\n "')
-          T=${T#Bearer }
-          T=${T#bearer }
-          echo "token len=${#T} prefix=${T:0:11}"
-          if [ -n "$T" ]; then
-            echo "ok=1" >> "$GITHUB_OUTPUT"
-            echo "token=$T" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=0" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Check PAT scope
-        if: steps.pat.outputs.ok == '1'
-        env:
-          TOKEN: ${{ steps.pat.outputs.token }}
-        run: |
-          echo "len=${#TOKEN} prefix=${TOKEN:0:11}"
-          echo -n "http: "; curl -s -o /tmp/me.json -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" https://api.github.com/user
-          head -c 200 /tmp/me.json; echo
-          for r in huangyou huangyou2 huangyou3 nav; do
-            echo -n "$r http: "
-            curl -s -o /tmp/r.json -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/ygaxii/$r"
-            grep -o '"permissions":{[^}]*}' /tmp/r.json || head -c 120 /tmp/r.json
-            echo
-          done
       - name: Merge existing thumbs
         run: |
           mkdir -p public/thumbs
@@ -101,38 +70,3 @@ jobs:
             -d "{\"sha\":\"$SHA\",\"force\":true}"
           curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@gh-pages/*" > /dev/null || true
           curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@img-v1/*" > /dev/null || true
-
-      - name: Prepare mirror copy (no thumbs)
-        run: |
-          rm -rf dist-mirror
-          mkdir dist-mirror
-          cp -r dist/. dist-mirror/
-          rm -rf dist-mirror/thumbs
-
-      - name: Deploy mirror huangyou2
-        if: steps.pat.outputs.ok == '1'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          personal_token: ${{ steps.pat.outputs.token }}
-          external_repository: ygaxii/huangyou2
-          publish_dir: ./dist-mirror
-          publish_branch: gh-pages
-          user_name: github-actions
-          user_email: github-actions@users.noreply.github.com
-
-      - name: Deploy mirror huangyou3
-        if: steps.pat.outputs.ok == '1'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          personal_token: ${{ steps.pat.outputs.token }}
-          external_repository: ygaxii/huangyou3
-          publish_dir: ./dist-mirror
-          publish_branch: gh-pages
-          user_name: github-actions
-          user_email: github-actions@users.noreply.github.com
-
-      - name: Sync nav page count
-        if: steps.pat.outputs.ok == '1'
-        env:
-          PAT: ${{ steps.pat.outputs.token }}
-        run: node sync-nav-cloud.js
