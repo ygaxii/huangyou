@@ -10,6 +10,7 @@ on:
       - 'build.js'
       - 'public/**'
       - 'admin-site/**'
+      - '.github/workflows/publish.yml'
   workflow_dispatch:
 
 concurrency:
