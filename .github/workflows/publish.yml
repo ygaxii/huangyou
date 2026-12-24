@@ -44,7 +44,13 @@ jobs:
         env:
           PAT: ${{ secrets.PAT }}
         run: |
-          if [ -n "$PAT" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+          T=$(printf '%s' "$PAT" | tr -d '\r\n ')
+          if [ -n "$T" ]; then
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+            echo "token=$T" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Merge existing thumbs
         run: |
@@ -89,7 +95,7 @@ jobs:
         if: steps.pat.outputs.ok == '1'
         uses: peaceiris/actions-gh-pages@v4
         with:
-          personal_token: ${{ secrets.PAT }}
+          personal_token: ${{ steps.pat.outputs.token }}
           external_repository: ygaxii/huangyou2
           publish_dir: ./dist-mirror
           publish_branch: gh-pages
@@ -100,7 +106,7 @@ jobs:
         if: steps.pat.outputs.ok == '1'
         uses: peaceiris/actions-gh-pages@v4
         with:
-          personal_token: ${{ secrets.PAT }}
+          personal_token: ${{ steps.pat.outputs.token }}
           external_repository: ygaxii/huangyou3
           publish_dir: ./dist-mirror
           publish_branch: gh-pages
@@ -110,5 +116,5 @@ jobs:
       - name: Sync nav page count
         if: steps.pat.outputs.ok == '1'
         env:
-          PAT: ${{ secrets.PAT }}
+          PAT: ${{ steps.pat.outputs.token }}
         run: node sync-nav-cloud.js
