@@ -52,6 +52,16 @@ jobs:
             echo "ok=0" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Check PAT scope
+        if: steps.pat.outputs.ok == '1'
+        env:
+          TOKEN: ${{ steps.pat.outputs.token }}
+        run: |
+          echo -n "login: "; curl -s -H "Authorization: Bearer $TOKEN" https://api.github.com/user | tr -d '\n' | head -c 120; echo
+          for r in huangyou huangyou2 huangyou3 nav; do
+            echo -n "$r: "
+            curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/ygaxii/$r" | tr -d '\n' | grep -o '"permissions":{[^}]*}' || echo "(no permission field)"
+          done
       - name: Merge existing thumbs
         run: |
           mkdir -p public/thumbs
