@@ -38,6 +38,13 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Check PAT secret
+        id: pat
+        env:
+          PAT: ${{ secrets.PAT }}
+        run: |
+          if [ -n "$PAT" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "ok=0" >> "$GITHUB_OUTPUT"; fi
+
       - name: Merge existing thumbs
         run: |
           mkdir -p public/thumbs
@@ -78,7 +85,7 @@ jobs:
           rm -rf dist-mirror/thumbs
 
       - name: Deploy mirror huangyou2
-        if: ${{ secrets.PAT != '' }}
+        if: steps.pat.outputs.ok == '1'
         uses: peaceiris/actions-gh-pages@v4
         with:
           personal_token: ${{ secrets.PAT }}
@@ -89,7 +96,7 @@ jobs:
           user_email: github-actions@users.noreply.github.com
 
       - name: Deploy mirror huangyou3
-        if: ${{ secrets.PAT != '' }}
+        if: steps.pat.outputs.ok == '1'
         uses: peaceiris/actions-gh-pages@v4
         with:
           personal_token: ${{ secrets.PAT }}
@@ -100,7 +107,7 @@ jobs:
           user_email: github-actions@users.noreply.github.com
 
       - name: Sync nav page count
-        if: ${{ secrets.PAT != '' }}
+        if: steps.pat.outputs.ok == '1'
         env:
           PAT: ${{ secrets.PAT }}
         run: node sync-nav-cloud.js
