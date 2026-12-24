@@ -44,7 +44,10 @@ jobs:
         env:
           PAT: ${{ secrets.PAT }}
         run: |
-          T=$(printf '%s' "$PAT" | tr -d '\r\n ')
+          T=$(printf '%s' "$PAT" | tr -d '\r\n "')
+          T=${T#Bearer }
+          T=${T#bearer }
+          echo "token len=${#T} prefix=${T:0:11}"
           if [ -n "$T" ]; then
             echo "ok=1" >> "$GITHUB_OUTPUT"
             echo "token=$T" >> "$GITHUB_OUTPUT"
@@ -57,10 +60,14 @@ jobs:
         env:
           TOKEN: ${{ steps.pat.outputs.token }}
         run: |
-          echo -n "login: "; curl -s -H "Authorization: Bearer $TOKEN" https://api.github.com/user | tr -d '\n' | head -c 120; echo
+          echo "len=${#TOKEN} prefix=${TOKEN:0:11}"
+          echo -n "http: "; curl -s -o /tmp/me.json -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" https://api.github.com/user
+          head -c 200 /tmp/me.json; echo
           for r in huangyou huangyou2 huangyou3 nav; do
-            echo -n "$r: "
-            curl -s -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/ygaxii/$r" | tr -d '\n' | grep -o '"permissions":{[^}]*}' || echo "(no permission field)"
+            echo -n "$r http: "
+            curl -s -o /tmp/r.json -w "%{http_code}\n" -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/ygaxii/$r"
+            grep -o '"permissions":{[^}]*}' /tmp/r.json || head -c 120 /tmp/r.json
+            echo
           done
       - name: Merge existing thumbs
         run: |
