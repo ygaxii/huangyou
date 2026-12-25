@@ -30,6 +30,7 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
 .btn.ghost{background:#fff;color:var(--text);border:1px solid var(--line)}
 .btn.sm{padding:6px 12px;font-size:13px;font-weight:600}
 .preview img{width:120px;height:160px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#faf9ff}
+  .preview video{width:120px;height:160px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#111;display:block}
 .drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--dim);cursor:pointer}
 .drop.over{border-color:var(--purple);background:#faf7ff}
 .log{background:#14121f;color:#d7d2ef;border-radius:10px;padding:12px;font:12px/1.6 ui-monospace,Consolas,monospace;max-height:300px;overflow:auto;white-space:pre-wrap}
@@ -170,9 +171,9 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
     <textarea id="desc" placeholder="直接粘贴介绍；需要放图就点下面的「插入图片」"></textarea>
     <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn ghost sm" id="insImg" type="button">🖼 插入图片</button>
-      <span class="hint" id="insHint" style="margin:0;align-self:center">图片会插到光标处，保存后详情页里就是一张大图</span>
+      <span class="hint" id="insHint" style="margin:0;align-self:center">图片 / GIF / 视频会插到光标处（视频自动压到 960px 宽），详情页里显示为顶部轮播</span>
     </div>
-    <input type="file" id="descFile" accept="image/*" class="hidden" multiple />
+    <input type="file" id="descFile" accept="image/*,video/mp4,video/webm,video/quicktime,.gif" class="hidden" multiple />
 
     <label>下载链接</label>
     <div id="links">
@@ -181,9 +182,9 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
     <div style="margin-top:8px"><button class="btn ghost sm" id="addLink" type="button">+ 再加一条链接</button></div>
 
     <label>封面图</label>
-    <div class="drop" id="drop">点这里选封面图，或把图片拖进来（自动压到 1000px / 约 200KB）</div>
-    <input type="file" id="file" accept="image/*" class="hidden" />
-    <div class="preview hidden" id="preview"><img id="previewImg" alt="" /><div class="hint" id="previewMeta"></div></div>
+    <div class="drop" id="drop">点这里选封面：图片 / GIF / 视频（图片自动压到 1000px；视频自动转码压缩）</div>
+    <input type="file" id="file" accept="image/*,video/mp4,video/webm,video/quicktime,.gif" class="hidden" />
+    <div class="preview hidden" id="preview"><img id="previewImg" alt="" /><video id="previewVideo" class="hidden" muted loop autoplay playsinline></video><div class="hint" id="previewMeta"></div></div>
 
     <div class="err" id="formErr"></div>
     <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
@@ -275,6 +276,23 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
   };
   if (token) { showForm(); }
 
+  /* ---------- 文件类型 / dataURL 工具 ---------- */
+  function fileKind(f) {
+    var t = String(f.type || '').toLowerCase();
+    var n = String(f.name || '').toLowerCase();
+    if (t.indexOf('video/') === 0 || /\.(mp4|webm|mov|m4v)$/.test(n)) return 'video';
+    if (t === 'image/gif' || /\.gif$/.test(n)) return 'gif';
+    return 'image';
+  }
+  function readDataURL(f) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve({ data: String(r.result || ''), kb: Math.round(f.size / 1024) }); };
+      r.onerror = function () { reject(new Error('读取失败')); };
+      r.readAsDataURL(f);
+    });
+  }
+
   /* ---------- 图片压缩 ---------- */
   function compress(file, maxW) {
     return new Promise(function (resolve) {
@@ -298,12 +316,32 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
   /* ---------- 封面 ---------- */
   function pickCover(f) {
     if (!f) return;
-    compress(f, 1000).then(function (r) {
+    var kind = fileKind(f);
+    var done = function (r, kindName) {
       coverBase64 = r.data;
-      $('#previewImg').src = r.data;
       $('#preview').classList.remove('hidden');
-      $('#previewMeta').textContent = r.w + '×' + r.h + ' · ' + r.kb + ' KB';
-    });
+      var img = $('#previewImg'), vid = $('#previewVideo');
+      if (kindName === 'video') {
+        img.classList.add('hidden'); vid.classList.remove('hidden');
+        vid.src = r.data; try { vid.play(); } catch (e) {}
+        $('#previewMeta').textContent = '视频 · ' + (Math.round((r.kb || 0)) / 1024).toFixed(1) + ' MB（保存时压缩）';
+      } else {
+        vid.classList.add('hidden'); vid.removeAttribute('src');
+        img.classList.remove('hidden');
+        img.src = r.data;
+        $('#previewMeta').textContent = kindName === 'gif'
+          ? ('GIF · ' + Math.round(r.kb) + ' KB')
+          : (r.w + '×' + r.h + ' · ' + r.kb + ' KB');
+      }
+    };
+    if (kind === 'image') {
+      compress(f, 1000).then(function (r) { done(r, 'image'); })
+        .catch(function () { $('#formErr').textContent = '图片压缩失败，换一张试试'; });
+    } else {
+      if (kind === 'video' && f.size > 30 * 1024 * 1024) { $('#formErr').textContent = '视频太大（>30MB），先压一下再传'; return; }
+      if (kind === 'gif' && f.size > 12 * 1024 * 1024) { $('#formErr').textContent = 'GIF 太大（>12MB），先压一下再传'; return; }
+      readDataURL(f).then(function (r) { done(r, kind); }).catch(function () { $('#formErr').textContent = '读取文件失败'; });
+    }
   }
   $('#drop').onclick = function () { $('#file').click(); };
   $('#file').onchange = function (e) { pickCover(e.target.files[0]); };
@@ -311,7 +349,7 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
   ['dragleave', 'drop'].forEach(function (ev) { $('#drop').addEventListener(ev, function (e) { e.preventDefault(); $('#drop').classList.remove('over'); }); });
   $('#drop').addEventListener('drop', function (e) { pickCover(e.dataTransfer.files && e.dataTransfer.files[0]); });
 
-  /* ---------- 简介插图（支持一次选多张） ---------- */
+  /* ---------- 简介插图（一次可选多张：图片 / GIF / 视频） ---------- */
   $('#insImg').onclick = function () { $('#descFile').click(); };
   $('#descFile').onchange = function (e) {
     var files = Array.prototype.slice.call(e.target.files || []);
@@ -326,27 +364,38 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
     function step() {
       if (idx >= files.length) {
         if (added.length) {
-          var block = added.map(function (p) { return '[[img:' + p + ']]'; }).join('\n');
+          var block = added.join('\n');
           var needNl = (pos > 0 && ta.value[pos - 1] !== '\n') ? '\n' : '';
           ta.value = ta.value.slice(0, pos) + needNl + block + '\n' + ta.value.slice(pos);
           ta.focus();
           ta.selectionStart = ta.selectionEnd = pos + needNl.length + block.length + 1;
         }
         $('#insHint').textContent = added.length
-          ? ('已插入 ' + added.length + ' 张' + (failed.length ? '，失败 ' + failed.length + ' 张' : ''))
+          ? ('已插入 ' + added.length + ' 项' + (failed.length ? '，失败 ' + failed.length + ' 项：' + failed.join('、') : ''))
           : ('上传失败：' + (failed.join('、') || '未知错误'));
         return;
       }
       var f = files[idx++];
-      $('#insHint').textContent = '上传中… ' + idx + '/' + files.length;
-      compress(f, 900).then(function (r) {
+      var kind = fileKind(f);
+      $('#insHint').textContent = '上传中… ' + idx + '/' + files.length + '（' + f.name + '）';
+      var prep;
+      if (kind === 'image') prep = compress(f, 900);
+      else {
+        if (kind === 'video' && f.size > 30 * 1024 * 1024) { failed.push(f.name + '（>30MB）'); return step(); }
+        if (kind === 'gif' && f.size > 12 * 1024 * 1024) { failed.push(f.name + '（>12MB）'); return step(); }
+        prep = readDataURL(f);
+      }
+      prep.then(function (r) {
         return api('/api/upload', { method: 'POST', body: JSON.stringify({ kind: 'desc', base64: r.data }) })
           .then(function (res) {
-            if (res.ok && res.j && res.j.ok) added.push(res.j.path);
-            else failed.push(f.name + '（' + ((res.j && res.j.error) || '') + '）');
+            if (res.ok && res.j && res.j.ok) {
+              var path = res.j.path;
+              var isVid = /\.(mp4|webm|mov|m4v)$/i.test(path);
+              added.push((isVid ? '[[video:' : '[[img:') + path + ']]');
+            } else failed.push(f.name + '（' + ((res.j && res.j.error) || '') + '）');
           })
           .catch(function (err) { failed.push(f.name + '（' + (err && err.message || '网络错误') + '）'); });
-      }).catch(function () { failed.push(f.name + '（压缩失败）'); }).then(step);
+      }).catch(function () { failed.push(f.name + '（读取失败）'); }).then(step);
     }
     step();
   };
@@ -673,6 +722,7 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
     $('#autoDate').checked = false; $('#date').value = ''; syncDate();
     $('#links').innerHTML = '<div class="linkrow"><select><option>百度</option><option>夸克</option><option>其他</option></select><input type="text" placeholder="https://pan.baidu.com/s/..." /><button class="btn ghost sm link-del" type="button" title="删除这条链接">✕</button></div>';
     coverBase64 = ''; $('#preview').classList.add('hidden'); $('#file').value = '';
+    $('#previewImg').classList.remove('hidden'); var pv = $('#previewVideo'); if (pv) { pv.classList.add('hidden'); pv.removeAttribute('src'); }
     $('#insHint').textContent = '图片会插到光标处，保存后详情页里就是一张大图';
     loadState();
   }
