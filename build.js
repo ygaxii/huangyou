@@ -123,6 +123,22 @@ function imgAttrs(base, cover) {
     ' onerror="if(this.dataset.local){this.src=this.dataset.local;this.removeAttribute(&quot;data-local&quot;)}else{this.style.display=\'none\'}"';
 }
 
+/* 封面 / 详情图支持：jpg png webp gif（按图片放）和 mp4 webm mov（按 video 放） */
+function isVideoPath(p) {
+  return /\.(mp4|webm|mov|m4v)$/i.test(String(p || ''));
+}
+/* 封面用：图片返回 <img>，视频返回静音自动循环播放的 <video> */
+function coverTag(base, cover, opts) {
+  opts = opts || {};
+  const lazy = opts.lazy === false ? '' : ' loading="lazy"';
+  const alt = opts.alt != null ? ' alt="' + esc(opts.alt) + '"' : '';
+  if (isVideoPath(cover)) {
+    return '<video class="cover-video"' + lazy + ' muted loop autoplay playsinline preload="metadata" ' +
+      imgAttrs(base, cover) + alt + '></video>';
+  }
+  return '<img' + lazy + ' decoding="async" ' + imgAttrs(base, cover) + alt + '>';
+}
+
 /* ---------------- 读数据 ---------------- */
 function loadAll() {
   const files = fs.readdirSync(COLLECTIONS).filter(f => /\.json$/i.test(f));
@@ -379,7 +395,7 @@ function postCard(g, base, opts) {
      data-tags="${esc(dataTags)}"
      data-new="${isNew ? 1 : 0}">
     <span class="post-cover">
-      <img loading="lazy" decoding="async" ${imgAttrs(base, g.cover)} alt="${esc(shortName(g.name, 30))}">
+      ${coverTag(base, g.cover, { alt: shortName(g.name, 30) })}
       <span class="post-tagline">${tags}</span>
       ${dateBadge(g)}
     </span>
@@ -412,7 +428,7 @@ function buildWeekly(ctx, base) {
     const comment = (p && p.comment) ? String(p.comment).trim() : '';
     items.push(
       '<a class="rank-item" href="' + base + 'post/' + g.id + '.html">' +
-        '<span class="rank-thumb"><img loading="lazy" decoding="async" ' + imgAttrs(base, g.cover) + ' alt=""></span>' +
+        '<span class="rank-thumb">' + coverTag(base, g.cover, { alt: '' }) + '</span>' +
         '<span class="rank-main">' +
           '<span class="rank-title">' + esc(g.name) + '</span>' +
           '<span class="rank-meta"><span>' + esc(g.tags.slice(0, 2).join(' · ') || '资源') + '</span></span>' +
@@ -484,7 +500,7 @@ function heroBlock(ctx, base) {
   if (!picks.length) return '';
   const slides = picks.map((g, i) => `
     <div class="hero-slide${i === 0 ? ' is-active' : ''}">
-      <img ${imgAttrs(base, g.cover)} alt="" decoding="async">
+      ${coverTag(base, g.cover, { alt: '', lazy: false })}
       <div class="hero-caption">
         <span class="hero-badge">本期精选</span>
         <h2 class="hero-title">${esc(g.name)}</h2>
@@ -553,13 +569,17 @@ function descHtml(desc, base) {
   const imgLine = t => '<figure class="desc-figure"><img loading="lazy" decoding="async" ' +
     imgAttrs(base, t.trim()) + ' alt=""></figure>';
   const IMG_RE = /^\[\[img:(.+?)\]\]$/;
+  const VIDEO_RE = /^\[\[video:(.+?)\]\]$/;
   const list = arr => '<ul class="desc-list">' + arr.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
 
   // 有换行就按行分段（最直观，也最可控）
   if (/\n/.test(s)) {
     return s.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(x => {
       const m = x.match(IMG_RE);
-      return m ? imgLine(m[1]) : para(x);
+      if (m) return imgLine(m[1]);
+      const v = x.match(VIDEO_RE);
+      if (v) return '<figure class="desc-figure"><video muted loop autoplay playsinline controls preload="metadata" ' + imgAttrs(base, v[1].trim()) + '></video></figure>';
+      return para(x);
     }).join('');
   }
 
@@ -695,7 +715,7 @@ function buildCollectionList(ctx) {
   const rows = ctx.daily.slice().reverse().map(c => `
     <a class="post-card" href="collection/${esc(c.slug)}.html">
       <span class="post-cover">
-        <img loading="lazy" ${imgAttrs('', coverFor((c.games[0] && c.games[0].cover) || '', (c.games[0] && c.games[0].name) || c.title))} alt="">
+        ${coverTag('', coverFor((c.games[0] && c.games[0].cover) || '', (c.games[0] && c.games[0].name) || c.title), { alt: '' })}
         <span class="post-tagline"><span class="tag hot">${c.games.length} 款</span></span>
       </span>
       <span class="post-body">
@@ -755,24 +775,32 @@ function buildCollectionPage(ctx, c) {
 
 /* 从简介里把 [[img:...]] 图片标记抽出来（返回 剩余的简介 和 图片地址数组） */
 function takeDescImages(desc) {
-  const imgs = [];
+  const media = [];
   const clean = String(desc || '')
     .replace(/\\n/g, '\n')
-    .replace(/\[\[img:(.+?)\]\]/g, function (m, img) { imgs.push(String(img).trim()); return ''; })
+    .replace(/\[\[(img|video|gif):(.+?)\]\]/g, function (m, kind, src) {
+      const s = String(src).trim();
+      if (!s) return '';
+      media.push({ type: kind === 'video' || isVideoPath(s) ? 'video' : 'img', src: s });
+      return '';
+    })
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-  return { desc: clean, imgs: imgs.filter(Boolean) };
+  return { desc: clean, media: media };
 }
 
 /* 顶部图片轮播：第一张是封面，后面是简介里的详情图 */
-function detailGallery(cover, imgs, base) {
-  if (!imgs || !imgs.length) return '';   // 没有详情图就用原来的封面大图（不改成轮播，保持原样）
-  const slides = [cover].concat(imgs || []).filter(Boolean);
+function detailGallery(cover, media, base) {
+  if (!media || !media.length) return '';   // 没有详情图/视频就用原来的封面大图（不改成轮播）
+  const slides = [{ type: isVideoPath(cover) ? 'video' : 'img', src: cover }].concat(media || []).filter(function (x) { return x && x.src; });
   if (!slides.length) return '';
   const many = slides.length > 1;
   return `<div class="detail-slider" id="heroSlider" data-slider>
-      <div class="slider-viewport"><div class="slider-track">${slides.map(function (src, i) {
-        return `<div class="slider-slide"><img ${imgAttrs(base, src)} alt="图片 ${i + 1}" ${i === 0 ? '' : 'loading="lazy"'} decoding="async"></div>`;
+      <div class="slider-viewport"><div class="slider-track">${slides.map(function (sl, i) {
+        if (sl.type === 'video') {
+          return `<div class="slider-slide slider-slide-video"><video muted loop autoplay playsinline controls preload="metadata" ${imgAttrs(base, sl.src)}></video></div>`;
+        }
+        return `<div class="slider-slide"><img ${imgAttrs(base, sl.src)} alt="图片 ${i + 1}" ${i === 0 ? '' : 'loading="lazy"'} decoding="async"></div>`;
       }).join('')}</div></div>
       ${many ? `<button class="slider-btn prev" type="button" aria-label="上一张">‹</button>
       <button class="slider-btn next" type="button" aria-label="下一张">›</button>
@@ -792,7 +820,7 @@ function buildPostPage(ctx, g) {
     .slice().sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, 4);
 
   const picked = takeDescImages(g.desc);
-  const gallery = detailGallery(g.cover, picked.imgs, base);
+  const gallery = detailGallery(g.cover, picked.media, base);
   const descOnly = picked.desc;
   const links = g.links.map((l, i) =>
     `<a class="dl-btn${i > 0 ? ' alt' : ''}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || '下载')}</a>`).join('');
@@ -802,7 +830,7 @@ function buildPostPage(ctx, g) {
     <div class="breadcrumb"><a href="${base}index.html">首页</a><span>/</span><a href="${base}index.html#all">全部资源</a><span>/</span><span>${esc(shortName(g.name, 24))}</span></div>
 
     <article class="detail-card">
-      ${gallery || `<div class="detail-hero"><img ${imgAttrs(base, g.cover)} alt=""></div>`}
+      ${gallery || `<div class="detail-hero">${coverTag(base, g.cover, { alt: '', lazy: false })}</div>`}
       <div class="detail-body">
         <h1 class="detail-title">${esc(g.name)}</h1>
         <div class="detail-meta">
