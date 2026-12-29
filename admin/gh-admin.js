@@ -164,16 +164,23 @@
     return cmt.json.sha;
   }
 
-  /* ---------- 图片：上传到 gh-pages 分支 thumbs/ ---------- */
+  /* ---------- 图片 / GIF / 视频：上传到 gh-pages 分支 thumbs/ ---------- */
+  var MEDIA_EXT = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov', 'video/x-m4v': '.m4v' };
   async function saveImage(base64, label, prefix, token) {
-    var b64 = String(base64 || '').replace(/^data:image\/\w+;base64,/, '');
+    var raw = String(base64 || '');
+    var mm = /^data:([\w.\/+-]+);base64,([\s\S]*)$/.exec(raw);
+    var mime = mm ? mm[1].toLowerCase() : 'image/jpeg';
+    var b64 = (mm ? mm[2] : raw).replace(/\s+/g, '');
     if (!b64) throw new Error('图片数据为空');
+    var ext = MEDIA_EXT[mime] || '.jpg';
     var bin = atob(b64);
     var bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    if (bytes.length > 4 * 1024 * 1024) throw new Error('图片太大（>4MB）');
+    if (mime.indexOf('video/') === 0) { if (bytes.length > 15 * 1024 * 1024) throw new Error('站内后台上传的视频不能超过 15MB（大视频请用电脑上的本地后台，会自动压缩）'); }
+    else if (mime === 'image/gif') { if (bytes.length > 8 * 1024 * 1024) throw new Error('GIF 太大（>8MB）'); }
+    else if (bytes.length > 4 * 1024 * 1024) throw new Error('图片太大（>4MB）');
     var hash = (await sha1Hex(bytes.buffer)).slice(0, 8);
-    var fname = (prefix || '') + (label ? safeName(label) + '-' : '') + hash + '.jpg';
+    var fname = (prefix || '') + (label ? safeName(label) + '-' : '') + hash + ext;
     var path = 'thumbs/' + fname;
     var url = '/repos/' + REPO + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
     var exists = false;
@@ -436,6 +443,53 @@
     });
   }
 
+  async function handleItemDelete(body, token) {
+    await ensureData(token);
+    var slug = String(body.slug || '');
+    var idx = Number(body.index);
+    var f = findCollByName(slug);
+    if (!f) return errResp(404, '合集不存在');
+    var g0 = (data.files[f].data.games || [])[idx];
+    if (!g0) return errResp(404, '资源不存在');
+    var name = String(body.name || g0.name);
+    var key = norm(name);
+    var cover = g0.cover || '';
+    var changed = {}, removed = [];
+    for (var ff in data.files) {
+      var cj = data.files[ff].data;
+      var before = (cj.games || []).length;
+      if (!before) continue;
+      var kept = (cj.games || []).filter(function (x) { return norm(x.name) !== key; });
+      if (kept.length !== before) {
+        cj.games = kept; cj.count = kept.length;
+        changed[ff] = true;
+        removed.push({ slug: cj.slug, title: cj.title, left: kept.length });
+      }
+    }
+    var changes = Object.keys(changed).map(function (ff2) { return { name: ff2, data: data.files[ff2].data }; });
+    if (changes.length) await commitFiles(changes, token, '后台删除：' + name);
+    /* 封面若没被其它资源引用，也顺手从 gh-pages 删掉（失败不影响删除） */
+    var coverDeleted = '';
+    if (cover && /^thumbs\//.test(cover)) {
+      var used = false;
+      for (var f3 in data.files) {
+        var cj3 = data.files[f3].data;
+        if ((cj3.games || []).some(function (x) { return x.cover === cover || String(x.desc || '').indexOf(cover) >= 0; })) { used = true; break; }
+      }
+      if (!used) {
+        try {
+          var enc = cover.split('/').map(encodeURIComponent).join('/');
+          var cur = await gh('GET', '/repos/' + REPO + '/contents/' + enc + '?ref=gh-pages', token, undefined, 1);
+          if (cur.json && cur.json.sha) {
+            await gh('DELETE', '/repos/' + REPO + '/contents/' + enc, token, { message: 'delete ' + cover, sha: cur.json.sha, branch: 'gh-pages' }, 2);
+            coverDeleted = cover;
+          }
+        } catch (e) { coverDeleted = ''; }
+      }
+    }
+    return okResp({ deleted: name, removed: removed, coverDeleted: coverDeleted });
+  }
+
   /* ---------- 发布：轮询 GitHub Actions ---------- */
   var jobs = {};
 
@@ -546,6 +600,7 @@
       if (path === '/api/collection') return await handleCollection(u, token);
       if (path === '/api/item') return await handleItem(u, token);
       if (path === '/api/item-update') return await handleItemUpdate(readBody(), token);
+      if (path === '/api/item-delete') return await handleItemDelete(readBody(), token);
       if (path === '/api/publish') return await handlePublish(token);
       if (path === '/api/log') {
         var job = jobs[u.searchParams.get('job')];
@@ -561,4 +616,3 @@
 
   window.__ghAdmin = { get data() { return data; }, lastCommit: function () { return lastCommit; } };
 })();
-/* trigger build 2026-12-24 */

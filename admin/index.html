@@ -118,7 +118,10 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
     <div id="editBar" class="hidden" style="padding:10px 12px;border-radius:10px;background:#fff7e6;border:1px solid #f3d9a4;margin-bottom:6px">
       <div><b>正在修改：</b><span id="editName"></span></div>
       <div class="hint" id="editWhere" style="margin-top:4px"></div>
-      <button class="btn ghost sm" id="cancelEdit" type="button" style="margin-top:8px">取消修改</button>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn ghost sm" id="cancelEdit" type="button">取消修改</button>
+        <button class="btn ghost sm" id="deleteItem" type="button" style="color:#c0392b;border-color:#e7b7ad">🗑 删除这个资源</button>
+      </div>
     </div>
     <label>资源标题</label>
     <input type="text" id="name" placeholder="例：[PC/3D/SLG] 游戏名 v1.0 官方中文版" />
@@ -612,6 +615,29 @@ textarea{min-height:150px;resize:vertical;font-family:inherit}
     resetForm();
   }
   $('#cancelEdit').onclick = exitEdit;
+
+  /* 删除这个资源：从所有合集移除，确认后才会删 */
+  $('#deleteItem').onclick = function () {
+    if (!editing) return;
+    var nm = editing.oldName;
+    if (!confirm('确定删除这个资源吗？\n\n' + nm + '\n\n它会从所有合集里移除（总合集、每日合集、求游戏区域…），\n没被其它资源引用的封面也会一起删掉。\n\n删除后还要点「立即发布上线」才会在线上生效。')) return;
+    var btn = this;
+    btn.disabled = true;
+    api('/api/item-delete', { method: 'POST', body: JSON.stringify({ slug: editing.slug, index: editing.index, name: editing.oldName }) })
+      .then(function (r) {
+        btn.disabled = false;
+        if (!r.ok) { showErr(r.j.error || '删除失败'); return; }
+        $('#okMsg').style.display = 'block';
+        $('#okMsg').textContent = '已删除「' + r.j.deleted + '」，从 ' + (r.j.removed || []).length + ' 个合集里移除' + (r.j.coverDeleted ? '，封面图已删除' : '') + '。';
+        exitEdit();
+        $('#logCard').classList.remove('hidden');
+        $('#logTitle').textContent = '删除已写入数据，需要发布才会上线';
+        $('#log').textContent = '点上面的「立即发布上线」按钮即可上线。';
+        loadState(); loadCollections();
+        if (curSlug) loadList(true);
+      })
+      .catch(function () { btn.disabled = false; showErr('删除失败：连不上后台'); });
+  };
 
   $('#saveEdit').onclick = function () {
     if (!editing) return;
