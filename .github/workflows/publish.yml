@@ -79,6 +79,30 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=huangyou --branch=main
+      - name: Bind custom domain & DNS (ygxii1.com)
+        if: steps.cf.outputs.ok == '1'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          ZONE=$(curl -s -H "Authorization: Bearer $CF_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=ygxii1.com" | jq -r '.result[0].id // empty')
+          echo "zone id: $ZONE"
+          for d in ygxii1.com www.ygxii1.com; do
+            code=$(curl -s -o /tmp/pd.json -w "%{http_code}" -X POST \
+              -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+              "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/pages/projects/huangyou/domains" \
+              -d "{\"name\":\"$d\"}")
+            echo "pages domain $d: $code $(head -c 160 /tmp/pd.json)"
+          done
+          if [ -n "$ZONE" ]; then
+            for d in ygxii1.com www.ygxii1.com; do
+              code=$(curl -s -o /tmp/dr.json -w "%{http_code}" -X POST \
+                -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+                "https://api.cloudflare.com/client/v4/zones/$ZONE/dns_records" \
+                -d "{\"type\":\"CNAME\",\"name\":\"$d\",\"content\":\"huangyou.pages.dev\",\"proxied\":true}")
+              echo "dns $d: $code $(head -c 160 /tmp/dr.json)"
+            done
+          fi
       - name: Move img-v1 tag & purge jsDelivr cache
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
