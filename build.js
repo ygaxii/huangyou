@@ -877,7 +877,10 @@ function buildRequest(ctx) {
     if (tb && !ta) return 1;
     return y.i - x.i;
   }).map(x => x.g);
-  const games = reqList.map(g => {
+  const PER = 10;
+  const totalReq = reqList.length;
+  const reqPages = Math.max(1, Math.ceil(totalReq / PER));
+  const reqCards = reqList.map(g => {
     const found = ctx.master.find(m => m.name === g.name);
     if (found) return postCard(found, base, { noDate: true });
     const href = (g.links && g.links[0] && g.links[0].url) || '#';
@@ -886,7 +889,8 @@ function buildRequest(ctx) {
       <span class="post-body"><span class="post-title">${esc(g.name)}</span>
       <span class="post-foot"><span class="avatar">y</span><span>已上架</span></span></span>
     </a>`;
-  }).join('');
+  });
+  const games = reqCards.map((html, i) => html.replace('<a class="post-card"', '<a data-req-i="' + i + '" class="post-card"')).join('');
 
   const body = `<div class="container page">
   <div class="page-main">
@@ -903,7 +907,74 @@ function buildRequest(ctx) {
       </div>
     </section>
 
-    <div class="grid-posts">${games}</div>
+    <div class="grid-posts" id="reqGrid">${games}</div>
+    <div class="req-pager" id="reqPager" style="display:none"></div>
+    <style>
+.req-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:20px 0 6px}
+.req-pager a{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text-2);font-size:14px;text-decoration:none}
+.req-pager a:hover{border-color:var(--purple);color:var(--purple)}
+.req-pager a.is-active{background:var(--purple);border-color:var(--purple);color:#fff;font-weight:600}
+.req-pager a.is-disabled{opacity:.45;pointer-events:none}
+.req-pager .req-dots{color:var(--faint);padding:0 2px;font-size:14px}
+.req-pager .req-info{border:0;background:none;color:var(--faint);font-size:12.5px;padding:0 6px;min-width:0;height:auto}
+@media (max-width:640px){.req-pager{gap:6px}.req-pager a{min-width:34px;height:34px;padding:0 9px;font-size:13px}.req-pager .req-info{width:100%;text-align:center;order:3}}
+</style>
+    <script>
+(function () {
+  var PER = 10;
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.grid-posts .post-card[data-req-i]'));
+  if (!cards.length) return;
+  var total = cards.length, pages = Math.max(1, Math.ceil(total / PER));
+  var pager = document.getElementById('reqPager');
+  if (!pager) return;
+  function cur() {
+    var m = /[?&]page=(\\d+)/.exec(location.search);
+    var p = m ? parseInt(m[1], 10) : 1;
+    if (!isFinite(p) || p < 1) p = 1;
+    if (p > pages) p = pages;
+    return p;
+  }
+  function render(p) {
+    cards.forEach(function (c, idx) {
+      c.style.display = (idx >= (p - 1) * PER && idx < p * PER) ? '' : 'none';
+    });
+    if (pages <= 1) { pager.style.display = 'none'; return; }
+    var html = '';
+    var prev = Math.max(1, p - 1), next = Math.min(pages, p + 1);
+    html += '<a href="?page=' + prev + '" data-p="' + prev + '" class="' + (p <= 1 ? 'is-disabled' : '') + '" aria-label="上一页">‹ 上一页</a>';
+    var nums = [], i;
+    for (i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || Math.abs(i - p) <= 2) nums.push(i);
+    }
+    var last = 0;
+    nums.forEach(function (n) {
+      if (n - last > 1) html += '<span class="req-dots">…</span>';
+      html += '<a href="?page=' + n + '" data-p="' + n + '" class="' + (n === p ? 'is-active' : '') + '">' + n + '</a>';
+      last = n;
+    });
+    html += '<a href="?page=' + next + '" data-p="' + next + '" class="' + (p >= pages ? 'is-disabled' : '') + '" aria-label="下一页">下一页 ›</a>';
+    html += '<span class="req-info">第 ' + p + ' / ' + pages + ' 页 · 每页 10 条 · 共 ' + total + ' 条</span>';
+    pager.innerHTML = html;
+    pager.style.display = '';
+  }
+  pager.addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el !== pager && !(el.getAttribute && el.getAttribute('data-p'))) el = el.parentNode;
+    if (!el || el === pager) return;
+    e.preventDefault();
+    if (el.className.indexOf('is-disabled') >= 0) return;
+    var np = parseInt(el.getAttribute('data-p'), 10);
+    if (!np || np === cur()) return;
+    if (history.replaceState) {
+      try { history.replaceState(null, '', location.pathname + (np > 1 ? '?page=' + np : '') + location.hash); } catch (err) {}
+    }
+    render(np);
+    var grid = document.getElementById('reqGrid');
+    if (grid && grid.scrollIntoView) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  render(cur());
+})();
+</script>
 
     ${commentBlock()}
   </div>
